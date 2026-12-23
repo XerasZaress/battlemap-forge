@@ -364,3 +364,77 @@ def flame(x, y, z, r, h, seed=0):
             lump(x + math.cos(a) * d, y + math.sin(a) * d, z + h * 0.3 * s,
                  r * k * rnd.uniform(0.42, 0.62), r * k * rnd.uniform(0.42, 0.62), h * 0.45 * s,
                  glow(col), 0.34, 1.3, seed * 5 + j + i * 9, sub=4)
+
+
+def tube(pts, r0, mat, r1=None, closed=False, res=6):
+    """A smooth pipe through a list of points, tapering from r0 to r1."""
+    r1 = r0 if r1 is None else r1
+    cu = bpy.data.curves.new('tube', 'CURVE')
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = '3D', 1.0, res, True
+    sp = cu.splines.new('POLY')
+    pts = [Vector(p) for p in pts]
+    if len(pts) > 2:                                   # round the corners off
+        fine = []
+        n = len(pts)
+        for i in range(n if closed else n - 1):
+            p = [pts[(i + k) % n] if closed else pts[max(0, min(n - 1, i + k))] for k in (-1, 0, 1, 2)]
+            for q in range(6):
+                t = q / 6
+                fine.append(0.5 * (2 * p[1] + (p[2] - p[0]) * t + (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3]) * t * t
+                                   + (3 * p[1] - p[0] - 3 * p[2] + p[3]) * t ** 3))
+        pts = fine if closed else fine + [pts[-1]]
+    sp.points.add(len(pts) - 1)
+    for i, p in enumerate(pts):
+        sp.points[i].co = (*p, 1)
+        sp.points[i].radius = r0 + (r1 - r0) * i / max(1, len(pts) - 1)
+    sp.use_cyclic_u = closed
+    cu.materials.append(mat)
+    ob = bpy.data.objects.new('tube', cu)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def leaves(blobs, n, size, cols, seed=1, long=1.5, droop=0.0):
+    """Scatter folded leaves over a set of (x, y, z, r) puffs, on a dark core."""
+    rnd = random.Random(seed)
+    for i, (x, y, z, r) in enumerate(blobs):
+        lump(x, y, z, r * .86, r * .86, r * .7, cloth(cols[0]), .3, 2.2, seed + i, sub=4)
+    bms = [bmesh.new() for _ in cols]
+    total = sum(b[3] ** 2 for b in blobs)
+    for x, y, z, r in blobs:
+        for _ in range(int(n * r * r / total)):
+            a, up = rnd.uniform(0, TAU), rnd.uniform(-.1, 1)
+            h = math.sqrt(max(0, 1 - up * up))
+            d = Vector((h * math.cos(a), h * math.sin(a), up))
+            p = Vector((x, y, z)) + Vector((d.x * r, d.y * r, d.z * r * .8)) * rnd.uniform(.86, 1.1)
+            nor = (d + Vector((rnd.uniform(-.6, .6), rnd.uniform(-.6, .6), rnd.uniform(.1, .9)))).normalized()
+            t = nor.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))).normalized()
+            b = nor.cross(t)
+            s = size * rnd.uniform(.7, 1.3)
+            bm = bms[min(len(cols) - 1, int(max(0, up * .55 + rnd.random() * .5) * len(cols)))]
+            tip, end = p + t * s * long / 2 - nor * s * .15, p - t * s * long / 2
+            v = [bm.verts.new(q) for q in (end, p + b * s * .4 + nor * s * .1, tip, p - b * s * .4 + nor * s * .1, p)]
+            bm.faces.new((v[0], v[1], v[4])), bm.faces.new((v[1], v[2], v[4]))
+            bm.faces.new((v[2], v[3], v[4])), bm.faces.new((v[3], v[0], v[4]))
+    for bm, c in zip(bms, cols):
+        _obj(bm, plain(c, .75))
+
+
+def spiky(r, n, inner, rot=0):
+    """Outline of an n-pointed star."""
+    return [((r if k % 2 == 0 else r * inner) * math.cos(rot + math.pi * k / n),
+             (r if k % 2 == 0 else r * inner) * math.sin(rot + math.pi * k / n)) for k in range(2 * n)]
+
+
+def line(pts, z, w, mat, closed=False, h=.006):
+    """An inlaid or drawn line on the floor."""
+    n = len(pts)
+    for i in range(n if closed else n - 1):
+        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+        L = math.hypot(x1 - x0, y1 - y0)
+        box((x0 + x1) / 2, (y0 + y1) / 2, z, L + w * .9, w, h, mat, 0, rot=(0, 0, math.atan2(y1 - y0, x1 - x0)))
+
+
+def band(r, w, z, mat, h=.006):
+    """A flat ring on the floor."""
+    lathe([(r - w / 2, z), (r - w / 2, z + h), (r + w / 2, z + h), (r + w / 2, z)], mat, seg=128)

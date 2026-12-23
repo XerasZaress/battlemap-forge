@@ -26,7 +26,7 @@ const FORM_KEY = 0.75;
 const LIT_STEPS = 32;
 const LIT_CACHE_PX = 48e6;            // total pixels held, about 190 MB at worst
 
-const _models = {};                   // key -> { span, side, rgba, nrm }
+const _models = {};                   // key -> { span, levels: [{ side, c: colour, n: facing }] }
 const _lit = new Map();
 let _litPx = 0;
 
@@ -36,17 +36,19 @@ function modelLevel(m, level) {
   while (m.levels.length <= level) {
     const s = m.levels[m.levels.length - 1];
     const side = s.side >> 1;
-    const c = new Float32Array(side * side * 4), n = new Float32Array(side * side * 3);
+    const c = new Uint8ClampedArray(side * side * 4), n = new Uint8ClampedArray(side * side * 4);
     for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-      const o = y * side + x;
-      let a = 0;
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const q = (y * 2 + dy) * s.side + x * 2 + dx, w = s.c[q * 4 + 3];
+      const o = (y * side + x) * 4;
+      let a = 0, c0 = 0, c1 = 0, c2 = 0, n0 = 0, n1 = 0, n2 = 0;
+      for (let k = 0; k < 4; k++) {
+        const q = ((y * 2 + (k >> 1)) * s.side + x * 2 + (k & 1)) * 4, w = s.c[q + 3];
         a += w;
-        for (let k = 0; k < 3; k++) { c[o * 4 + k] += s.c[q * 4 + k] * w; n[o * 3 + k] += s.n[q * 3 + k] * w; }
+        c0 += s.c[q] * w; c1 += s.c[q + 1] * w; c2 += s.c[q + 2] * w;
+        n0 += s.n[q] * w; n1 += s.n[q + 1] * w; n2 += s.n[q + 2] * w;
       }
-      if (a > 0) for (let k = 0; k < 3; k++) { c[o * 4 + k] /= a; n[o * 3 + k] /= a; }
-      c[o * 4 + 3] = a / 4;
+      if (!a) continue;
+      c[o] = c0 / a; c[o + 1] = c1 / a; c[o + 2] = c2 / a; c[o + 3] = a / 4;
+      n[o] = n0 / a; n[o + 1] = n1 / a; n[o + 2] = n2 / a;
     }
     m.levels.push({ side, c, n });
   }
@@ -68,10 +70,10 @@ function litModel(key, m, level, step, flip) {
 
   const cv = makeCanvas(side, side), ctx = cv.getContext('2d');
   const out = ctx.createImageData(side, side), d = out.data;
-  for (let i = 0, p = 0, q = 0; p < d.length; i++, p += 4, q += 3) {
+  for (let p = 0; p < d.length; p += 4) {
     const al = c[p + 3];
     if (al <= 0) continue;
-    const nx = n[q], ny = n[q + 1], g = n[q + 2];
+    const nx = n[p] / 127.5 - 1, ny = n[p + 1] / 127.5 - 1, g = n[p + 2] / 255;
     const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
     let l = FORM_AMBIENT + FORM_KEY * Math.max(0, nx * lx + ny * ly + nz * lz);
     l = l * (1 - g) + g;                       // embers and flames light themselves
@@ -126,13 +128,7 @@ function modelPixels(src) {
 async function unpackModel(key) {
   const src = PROP_MODELS[key];
   const [col, nrm] = await Promise.all([modelPixels(src.c), modelPixels(src.n)]);
-  const count = col.side * col.side, n = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    n[i * 3] = nrm.px[i * 4] / 127.5 - 1;
-    n[i * 3 + 1] = nrm.px[i * 4 + 1] / 127.5 - 1;
-    n[i * 3 + 2] = nrm.px[i * 4 + 2] / 255;
-  }
-  _models[key] = { span: src.span, levels: [{ side: col.side, c: col.px, n }] };
+  _models[key] = { span: src.span, levels: [{ side: col.side, c: col.px, n: nrm.px }] };
 }
 
 /** Hand every modelled prop its new draw function. `barrel#5` is form 5 of the
@@ -157,6 +153,9 @@ const modelsReady = Promise.all(Object.keys(PROP_MODELS).map(k =>
   unpackModel(k).catch(e => console.error(k, e)))).then(() => {
   // anything rasterised in the meantime was rasterised empty
   clearPropSprites();
-  if (typeof state !== 'undefined' && state.map) refresh(false);
-  if (typeof buildPropPanel === 'function') buildPropPanel();
+  if (typeof state === 'undefined') return;                 // the contact sheet
+  for (const k of Object.keys(objThumbCache)) delete objThumbCache[k];
+  if (state.map) { refresh(false); buildLayerPanel(true); }
+  buildPropPanel();
+  syncTransformUI();
 });

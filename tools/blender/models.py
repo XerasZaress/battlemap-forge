@@ -11,7 +11,7 @@ from kit import (TAU, boards, box, cloth, cyl, flame, glow, group, lathe, lump,
                  metal, plain, prism, ring, rock, rod, sheet, stone, wood)
 
 OAK, PINE, EBONY = '#6e4c28', '#a87d48', '#3b2a20'
-IRON, STEEL, GOLD, BRASS = '#4a4f58', '#9aa3ad', '#c9a227', '#b0862f'
+IRON, STEEL, GOLD, BRASS = '#4b4c4f', '#9ba0a5', '#c99a2e', '#b0823a'
 STONE, STONE_D, STONE_L = '#736d61', '#524d45', '#857e6e'
 
 MODELS = {}

@@ -1,7 +1,7 @@
 """Render the prop models to the pictures the map uses.
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
-        -P tools/blender/render_props.py -- [--out DIR] [--only chest,barrel] [--blend]
+        -P tools/blender/render_props.py -- [--out DIR] [--only chest,barrel] [--cpu] [--blend]
 
 Two pictures come out per prop, both seen from straight above:
 
@@ -14,9 +14,9 @@ prop turn on the map while its light keeps coming from the same corner.
 """
 import argparse
 import json
-import math
 import os
 import sys
+import traceback
 
 import bpy
 import numpy as np
@@ -26,15 +26,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit      # noqa: E402
 import models   # noqa: E402
+import models_more  # noqa: E402,F401  (adds the rest of the library to MODELS)
 
 PX = 140          # pixels per map square: the app's largest export size
-MAX_PX = 1100
+MAX_PX = 1400
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', default=os.path.join(HERE, 'out'))
 ap.add_argument('--only', default='')
 ap.add_argument('--samples', type=int, default=96)
 ap.add_argument('--blend', action='store_true', help='also save each model as a .blend')
+ap.add_argument('--part', default='1/1')
+ap.add_argument('--cpu', action='store_true', help='leave the graphics card alone')
 ap.add_argument('--library', default='', help='instead of rendering, lay every model out in this .blend')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 os.makedirs(args.out, exist_ok=True)
@@ -46,6 +49,8 @@ def reset():
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     try:
+        if args.cpu:
+            raise RuntimeError('asked for')
         pref = bpy.context.preferences.addons['cycles'].preferences
         pref.compute_device_type = 'METAL'
         pref.get_devices()
@@ -163,10 +168,10 @@ def render(key, span, build):
 
 
 def library(path):
-    """Every model in one file, on a grid, each in a collection of its own."""
+    """Every model in one file, set out in rows, each in a collection of its own."""
     sc = reset()
-    cols = math.ceil(math.sqrt(len(models.MODELS)))
-    for i, (key, (span, build)) in enumerate(models.MODELS.items()):
+    x = y = deep = 0
+    for key, (span, build) in models.MODELS.items():
         before = set(bpy.data.objects)
         build()
         made = [o for o in bpy.data.objects if o not in before]
@@ -178,7 +183,10 @@ def library(path):
             sc.collection.objects.unlink(o)
             col.objects.link(o)
             o.parent = root
-        root.location = (i % cols * 3.4, -(i // cols) * 3, 0)
+        if x > 30:
+            x, y, deep = 0, y - deep - .5, 0
+        root.location = (x + span / 2, y - span / 2, 0)
+        x, deep = x + span + .5, max(deep, span)
         col.asset_mark()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path), compress=True)
 
@@ -187,12 +195,19 @@ if args.library:
     library(args.library)
     sys.exit(0)
 
+# several copies can share the work: --part 1/3, 2/3, 3/3, each with its own --out
+part, parts = (int(x) for x in args.part.split('/'))
 want = [w for w in args.only.split(',') if w]
 meta_path = os.path.join(args.out, 'meta.json')
 meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
-for key, (span, build) in models.MODELS.items():
+for key, (span, build) in list(models.MODELS.items())[part - 1::parts]:
     if want and key not in want and key.split('#')[0] not in want:
         continue
-    meta[key] = render(key, span, build)
+    try:
+        meta[key] = render(key, span, build)
+    except Exception:                                         # one bad model must not cost the rest
+        print('FAILED', key)
+        traceback.print_exc()
+        continue
     json.dump(meta, open(meta_path, 'w'), indent=1)
     print('RENDERED', key, meta[key])
