@@ -808,6 +808,9 @@ js/app.js         interface, tools, undo, export wiring
 
 tools/prop-contact-sheet.html   every prop, same size, same floor, same light
 tools/blender/                  the 3D models themselves, and what renders them
+
+tests/            automatic checks for the map engine and exports
+.github/workflows/checks.yml   runs those checks on every pull request
 ```
 
 `js/shading.js` is the file to read before changing how props look. It holds the one light
@@ -832,3 +835,14 @@ python3 tools/blender/pack.py
 
 Leave out `--only` to render everything. `--library props.blend` writes all the models into
 one Blender file instead, set out in rows, to open and look around in.
+
+### Running the checks
+
+```
+node --test tests/*.test.js
+```
+
+This needs [Node](https://nodejs.org) 22 or newer and nothing else; using the app still needs
+neither. It forges every map type and checks that seeds repeat, saves load back unchanged
+and exports are sound. It does not open the interface, so try changes to `js/app.js` in a
+browser. GitHub runs the same command on every pull request.
