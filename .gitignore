@@ -24,3 +24,9 @@ dist/
 *.forge.json
 *.forgeprops.json
 *.forgerooms.json
+
+# Blender renders; js/models.js is what ships
+tools/blender/out/
+__pycache__/
+*.blend
+*.blend1

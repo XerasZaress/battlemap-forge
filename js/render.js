@@ -977,7 +977,9 @@ function drawPropGrounding(ctx, map, u, p, def, seed) {
   if (sprite.ao) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = casts ? AO_ALPHA : AO_ALPHA * 1.45;
+    // a model has no drawn outline to part it from the floor, so its contact
+    // shading does that job as well
+    ctx.globalAlpha = Math.min(1, AO_ALPHA * (casts ? 1 : 1.45) * (def.model ? 1.7 : 1));
     blitPropRaster(ctx, sprite.ao, sprite, p, u, 0, 0);
     ctx.restore();
   }
