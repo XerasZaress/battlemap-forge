@@ -222,6 +222,11 @@
         <input type="file" id="projectFile" accept=".json,application/json" style="display:none">
       </div>
       <p class="hint" id="expInfo"></p>
+      <div class="divider"></div>
+      <h3 class="subhead">Restore points</h3>
+      <p class="hint" id="saveNote" style="margin-top:0"></p>
+      <button id="pointAdd" class="wide sm" style="margin-top:8px">Keep a restore point</button>
+      <div class="pointlist" id="pointList"></div>
     </section>
 
     <section class="group" data-group="help">
@@ -232,6 +237,7 @@
         <li role="listitem"><span class="k"><kbd>V</kbd><kbd>S</kbd></span><span>select</span></li>
         <li role="listitem"><span class="k"><kbd>B</kbd></span><span>paint</span></li>
         <li role="listitem"><span class="k"><kbd>R</kbd></span><span>rectangle</span></li>
+        <li role="listitem"><span class="k"><kbd>N</kbd></span><span>path</span></li>
         <li role="listitem"><span class="k"><kbd>O</kbd></span><span>room</span></li>
         <li role="listitem"><span class="k"><kbd>K</kbd></span><span>partition</span></li>
         <li role="listitem"><span class="k"><kbd>D</kbd></span><span>door</span></li>
@@ -289,6 +295,17 @@
         <li role="listitem"><span class="k"><kbd>esc</kbd></span><span>deselect</span></li>
       </ul>
       <p class="hint">The same keys turn and mirror a prefab while you are placing it.</p>
+
+      <p class="hint"><kbd>Y</kbd> furnishes a room you drew, or rolls it another arrangement.</p>
+
+      <h3 class="subhead">Drawing a path</h3>
+      <ul class="keylist" role="list">
+        <li role="listitem"><span class="k"><kbd>↵</kbd></span><span>finish — so does a double-click</span></li>
+        <li role="listitem"><span class="k"><kbd>⌫</kbd></span><span>take back the last point</span></li>
+        <li role="listitem"><span class="k"><kbd>[</kbd><kbd>]</kbd></span><span>width</span></li>
+        <li role="listitem"><span class="k"><kbd>esc</kbd></span><span>drop it</span></li>
+      </ul>
+      <p class="hint">Click the first point again to join the ends into a shape.</p>
 
       <h3 class="subhead">Selected label</h3>
       <ul class="keylist" role="list">
@@ -355,6 +372,7 @@
   <aside class="panel right" id="rightPanel">
     <section class="group" data-group="tools">
       <h2>Tool options <button type="button" class="chev" title="Close this panel" aria-label="Close this panel"><i data-icon="x"></i></button></h2>
+      <div id="brushBox">
       <label class="field"><span>Brush size <b id="brushLbl">1</b></span>
         <input type="range" id="brushSize" min="1" max="12" step="1" value="1"></label>
       <label class="check"><input type="checkbox" id="brushRound"> Round brush</label>
@@ -365,6 +383,47 @@
       <p class="hint">Partitions sit on the lines <i>between</i> squares, so a wall never
         eats a 5&nbsp;ft square. With the <b>Door</b> tool, click a partition to cut a
         doorway — click again for a secret door.</p>
+      </div>
+
+      <div id="pathBox" style="display:none">
+        <label class="field"><span>Lay along the line</span>
+          <select id="pathLay">
+            <option value="terrain" selected>Terrain — roads, rivers, floors</option>
+            <option value="wall">Solid rock wall</option>
+            <option value="props">Props — fences, trees, pews</option>
+          </select></label>
+        <label class="field" id="pathMatField"><span>Terrain</span><select id="pathMat"></select></label>
+        <div id="pathTerrainBox">
+          <label class="field"><span>Width <b><span id="pathWidthLbl">2</span> sq</b></span>
+            <input type="range" id="pathWidth" min="1" max="10" step="0.5" value="2"></label>
+          <label class="field"><span>Rough edges <b id="pathRaggedLbl">0.25</b></span>
+            <input type="range" id="pathRagged" min="0" max="1" step="0.05" value="0.25"></label>
+          <label class="check"><input type="checkbox" id="pathFill" checked> Fill the inside when the ends join</label>
+          <label class="check" id="pathWallsRow"><input type="checkbox" id="pathWalls"> Wall round a filled shape</label>
+        </div>
+        <div id="pathGapBox" style="display:none">
+          <label class="field"><span>Spacing <b id="pathGapLbl">1.0×</b></span>
+            <input type="range" id="pathGap" min="0.6" max="4" step="0.1" value="1"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="pathSmooth" checked> Round the corners</label>
+        <div class="row" style="margin-top:8px">
+          <button id="pathFinish" class="sm primary" disabled>Finish</button>
+          <button id="pathAdjust" class="sm" disabled title="Lift the last path off and move its points">Adjust last</button>
+        </div>
+        <p class="hint" id="pathHint"></p>
+      </div>
+
+      <div id="lightBox" style="display:none">
+        <label class="field"><span>Light — bright / dim</span><select id="lightKind"></select></label>
+        <label class="field"><span>Bright to <b id="lightBrightLbl">20 ft</b></span>
+          <input type="range" id="lightBright" min="0" max="120" step="5" value="20"></label>
+        <label class="field"><span>Dim to <b id="lightDimLbl">40 ft</b></span>
+          <input type="range" id="lightDim" min="5" max="240" step="5" value="40"></label>
+        <label class="field"><span>Colour</span><input type="color" id="lightColor" value="#ff9d4c"></label>
+        <p class="hint">Distances are from the 5e rules, measured from the flame. Drag a light to
+          move it; click one to change it to these settings. The Foundry scene carries both
+          distances.</p>
+      </div>
     </section>
 
     <section class="group" data-group="prefabs">
@@ -403,6 +462,10 @@
         <div class="row" style="margin-top:6px">
           <button id="selDupe" class="sm" title="Duplicate (D)"><i data-icon="copy"></i> Copy</button>
           <button id="selDelete" class="sm danger" title="Delete (⌫)"><i data-icon="trash"></i> Delete</button>
+        </div>
+        <div id="selFurnishBox" style="margin-top:8px">
+          <label class="field"><span>Furnish as</span><select id="selTheme"></select></label>
+          <button id="selReroll" class="wide sm"><i data-icon="dice"></i> Another arrangement</button>
         </div>
         <p class="hint" style="margin:7px 0 0">Drag the room on the map to move it. Lifting a
           room restores whatever it was covering.</p>
@@ -450,6 +513,13 @@
 
     <section class="group" data-group="terrain">
       <h2>Terrain <button type="button" class="chev" title="Close this panel" aria-label="Close this panel"><i data-icon="x"></i></button></h2>
+      <div id="roomThemeBox" style="display:none">
+        <label class="field"><span>Furnish rooms as</span><select id="roomTheme"></select></label>
+        <label class="field"><span>How full <b id="roomFillLbl">1.0×</b></span>
+          <input type="range" id="roomFill" min="0.4" max="1.8" step="0.1" value="1"></label>
+        <p class="hint" style="margin-bottom:10px">A kind of room brings its own floor and furniture. Not
+          the arrangement you wanted? Press the dice above the room, or <kbd>Y</kbd>, for another.</p>
+      </div>
       <div class="swatches" id="swatches"></div>
     </section>
 
@@ -496,10 +566,11 @@
         <div id="propLightBox" style="display:none">
           <div class="divider"></div>
           <h4 class="subhead" style="margin-bottom:6px">This light</h4>
+          <label class="field"><span>Burns like</span><select id="propLightKind"></select></label>
           <div class="row">
             <label class="field"><span>Colour</span><input type="color" id="propLightColor" value="#ff9d4c"></label>
             <label class="field"><span>Reach <b id="propLightRangeLbl">4</b></span>
-              <input type="range" id="propLightRange" min="1" max="16" step="0.5" value="4"></label>
+              <input type="range" id="propLightRange" min="1" max="24" step="0.5" value="4"></label>
           </div>
           <label class="field"><span>Strength <b id="propLightIntLbl">0.9</b></span>
             <input type="range" id="propLightInt" min="0.1" max="1" step="0.05" value="0.9"></label>
@@ -597,6 +668,10 @@
     <section class="group" data-group="stats">
       <h2>Map info <button type="button" class="chev" title="Close this panel" aria-label="Close this panel"><i data-icon="x"></i></button></h2>
       <p class="hint" id="statsBox" style="margin-top:0"></p>
+      <h3 class="subhead" style="margin-top:12px">Will it play well?</h3>
+      <button id="runCheck" class="wide sm">Check this map</button>
+      <div class="checklist" id="checkList" aria-live="polite"></div>
+      <div class="divider"></div>
       <button id="clearProps" class="wide sm">Clear all props</button>
       <button id="relight" class="wide sm" style="margin-top:6px">Rebuild lights from props</button>
     </section>
@@ -607,6 +682,7 @@
       <button data-tool="select" class="active" title="Select — click a prop or room (V)" aria-label="Select — click a prop or room (V)"><i data-icon="cursor"></i></button>
       <button data-tool="brush" title="Paint terrain (B)" aria-label="Paint terrain (B)"><i data-icon="brush"></i></button>
       <button data-tool="rect" title="Rectangle of terrain (R)" aria-label="Rectangle of terrain (R)"><i data-icon="square"></i></button>
+      <button data-tool="path" title="Path — road, river, wall or row of props (N)" aria-label="Path — road, river, wall or row of props (N)"><i data-icon="path"></i></button>
       <button data-tool="room" title="Room — floor + walls (O)" aria-label="Room — floor + walls (O)"><i data-icon="room"></i></button>
       <button data-tool="edge" title="Partition — wall segments (K)" aria-label="Partition — wall segments (K)"><i data-icon="partition"></i></button>
       <button data-tool="door" title="Door (D)" aria-label="Door (D)"><i data-icon="door"></i></button>
@@ -812,6 +888,11 @@
 <script src="js/propeditor.js"></script>
 <script src="js/tooltip.js"></script>
 <script src="js/rangefill.js"></script>
+<script src="js/furnish.js"></script>
+<script src="js/lightpresets.js"></script>
+<script src="js/pathtool.js"></script>
+<script src="js/mapcheck.js"></script>
+<script src="js/autosave.js"></script>
 <script src="js/app.js"></script>
 <script src="js/palette.js"></script>
 </body>

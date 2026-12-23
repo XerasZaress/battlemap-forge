@@ -92,6 +92,7 @@ stays the original artwork at its original resolution.
 
 | | |
 |---|---|
+| **Path** (`N`) | Click out a line: road, river, tunnel, rock wall or a row of props. Join the ends to fill a shape. |
 | **Room** | Drag a rectangle. Floor fills, walls wrap it, and the result stays a movable, turnable object. |
 | **Partition** | Paint individual wall segments along the lines between squares. |
 | **Prefab** | Stamp a ready-made furnished room from the library. |
@@ -99,7 +100,7 @@ stays the original artwork at its original resolution.
 | **Rect** | Drag a rectangle of the selected terrain — good for rooms. |
 | **Prop** | Stamp the selected prop, using the direction, scale, width and height set below the prop grid. |
 | **Door** | Drop a door into a gap in a wall. Click an existing door to make it secret. |
-| **Light** | Place a light source. Torches, braziers and campfires already carry their own. |
+| **Light** | Place a light by name, in the distances the rules use: torch, candle, lamp, hooded lantern, *Light*, *Daylight*. Torches, braziers and campfires already carry their own. |
 | **Wall** | Paint stone wall — the main tool when tracing an imported image. |
 | **Label** (`T`) | Write on the map. Click to drop a label, click an existing one to edit it. |
 | **Erase** | Remove props, doors and lights. To erase *terrain*, paint with **Void**. |
@@ -119,7 +120,7 @@ layout is remembered between sessions.
 Right-click or alt-click deletes whatever is under the cursor. Middle-drag or
 space-drag pans; the scroll wheel zooms.
 
-**Shortcuts:** `G` forge · `O` room · `K` partition · `M` prefab · `B` paint · `R` rect ·
+**Shortcuts:** `G` forge · `N` path · `O` room · `K` partition · `M` prefab · `B` paint · `R` rect ·
 `P` prop · `D` door · `L` light · `W` solid · `T` label · `E` erase · `V` or `S` select ·
 `H` pan · `I` pick ·
 `[` `]` brush size · `⌘Z` / `⇧⌘Z` undo, redo · `F` fit · `0` actual size.
@@ -173,6 +174,34 @@ builds walls** can be unticked if you want to drop in floor without walls.
 Doorways are gaps in the wall run, so they export as real openings: line-of-sight stops
 at the wall and resumes at the door, and the door itself becomes a portal your VTT can
 open and close.
+
+## Drawing a path
+
+Roads, rivers, hedges, cave tunnels and odd-shaped buildings are one gesture with the **Path**
+tool (`N`). Click out the points; the squares it will change are shown as you go.
+
+- **Drag** any point to move it. `⌫` takes the last one back, `esc` drops the lot.
+- **Double-click**, `↵` or right-click finishes. **Adjust last** in Tool options lifts the path
+  you just laid back off, with its points where they were.
+- **Click the first point again** to join the ends. With *Fill the inside* on, that makes a
+  lake, an island or a cave; add *Wall round a filled shape* and it makes an L-shaped house.
+- **Lay along the line** chooses terrain, solid rock, or **props** — whichever prop is chosen in
+  the Props panel, evenly spaced and turned to follow the line.
+- `[` and `]` set the width. **Rough edges** is the difference between a paved road and a track.
+
+Everything still lands on whole squares, so walls round a slanted shape run in steps.
+
+## Rooms that furnish themselves
+
+With the **Room** tool out, choose what kind of room to draw under **Furnish rooms as**: tavern,
+bedroom, kitchen, study, storeroom, barracks, smithy, alchemy lab, shrine, crypt, throne room,
+prison or treasury. Drag any size of rectangle and the furniture is arranged to fit. Don't like
+it? The **dice** above the room, or `Y`, rolls another arrangement. A room already on the map can
+be given a kind, or a different one, from the panel that opens when you select it.
+
+The altar goes opposite the door, beds go head to the wall and stools go round tables. Doorways
+are kept clear, and nothing is placed where it would cut part of the floor off. Rolling again
+replaces the room's own furniture, including pieces you moved; things you added stay.
 
 ## Prefab rooms
 
@@ -727,7 +756,24 @@ than showing dead controls.
 
 ---
 
+## Will it play well?
+
+**Map info → Check this map** looks at the squares and answers what designers ask before calling
+a map finished: can every area be reached, is there more than one way round, is there room for a
+fight, is there cover in the open, is furniture blocking a door, is a room dark. Click a finding
+to see where it is. It never changes the map, and some findings are the point of one — a last
+stand wants a single door.
+
+---
+
 ## Saving your work
+
+**The map saves itself** in this browser about a second after each change, and is there when you
+come back. **Forging can be undone** with `⌘Z`, and when it is about to replace a map you had
+edited, a **restore point** is kept as well. The last eight are at the bottom of the Export panel,
+where you can also keep one by hand. Clearing the browser's data clears these, so use a project
+file for anything you care about.
+
 
 **Save project** writes a `.forge.json` holding the terrain, every prop, door and light,
 and your settings — reopen it later with **Open project** and carry on. It's a plain text
@@ -753,7 +799,7 @@ exports. A single JSON file holding the map image as base64 plus:
 
 **Foundry scene (`.scene.json`)** — a scene document with walls in pixel coordinates, doors
 flagged as door walls (secret doors as secret), and lights with sensible dim/bright radii
-in feet. Import it, then point the scene's background at the image you exported.
+in feet — the exact ones, for lights you chose by name. Import it, then point the scene's background at the image you exported.
 
 ---
 
@@ -800,6 +846,11 @@ js/atmosphere.js  weather, time of day and colour grading
 js/labels.js      text on the map
 js/layers.js      the draw stack, the per-object flags and the sublayer order
 js/exporters.js   wall extraction and the VTT file formats
+js/furnish.js     room themes and the rules for arranging furniture
+js/pathtool.js    the Path tool: curves, the squares they cover, props along a line
+js/lightpresets.js  lights by name, in feet
+js/mapcheck.js    the playability check
+js/autosave.js    autosave and restore points
 js/app.js         interface, tools, undo, export wiring
 
 tools/prop-contact-sheet.html   every prop, same size, same floor, same light

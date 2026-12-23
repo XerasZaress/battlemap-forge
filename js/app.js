@@ -177,6 +177,8 @@ function compose() {
 
 let rafPending = false;
 function refresh(full) {
+  autosaveSoon();
+  staleMapCheck();
   // rooms drive interior lighting and floorboard direction, and depend on edges
   state.rooms = findRooms(state.map);
   if (full) buildTerrain();
@@ -249,6 +251,11 @@ function drawOverlay() {
     vctx.strokeRect(ox + o.ox * s, oy + o.oy * s, o.w * s, o.h * s);
     return;
   }
+
+  drawCheckPin(s, ox, oy);
+
+  if (state.tool === 'path') { drawPathDraft(s, ox, oy); return; }
+  if (state.tool === 'light') { drawLightRings(s, ox, oy); return; }
 
   // partition cursor: highlight the edge that would be painted
   if (state.tool === 'edge' || state.tool === 'door') {
@@ -397,6 +404,7 @@ function applyHandleDrag(sp, ev) {
 /* ---------------- floating toolbar ---------------- */
 
 const FLOAT_ACTIONS = [
+  { act: 'furnish', icon: 'dice', title: 'Furnish this room — press again for another arrangement (Y)' },
   { act: 'turn', icon: 'rotateCw', title: 'Turn (R)' },
   { act: 'flip', icon: 'flipH', title: 'Flip (X)' },
   { act: 'copy', icon: 'copy', title: 'Duplicate (D)' },
@@ -412,6 +420,7 @@ function buildFloatBar() {
     b.title = a.title;
     b.setAttribute('aria-label', a.title);
     if (a.cls) b.className = a.cls;
+    b.dataset.act = a.act;
     b.addEventListener('pointerdown', e => e.stopPropagation());
     b.addEventListener('click', () => floatAction(a.act));
     bar.appendChild(b);
@@ -438,6 +447,8 @@ function updateFloatBar() {
   const box = (state.tool === 'select' || state.tool === 'room') ? selectionScreenBox() : null;
   if (!box) { bar.classList.remove('on'); return; }
   bar.classList.add('on');
+  // only a room you drew can be furnished; a prefab already is
+  bar.querySelector('[data-act=furnish]').style.display = canFurnish(selectedRoom()) ? '' : 'none';
   const stage = $('stage');
   const bw = bar.offsetWidth || 148, bh = bar.offsetHeight || 34;
   let x = box.x + box.w / 2 - bw / 2;
@@ -453,6 +464,7 @@ function floatAction(act) {
     if (act === 'turn') mutateRoom({ rot: (pl.rot + 1) % 4 });
     else if (act === 'flip') mutateRoom({ flip: !pl.flip });
     else if (act === 'copy') duplicateRoom();
+    else if (act === 'furnish') furnishSelected();
     else if (act === 'delete') deleteRoom();
     return;
   }
@@ -665,31 +677,53 @@ function screenToCell(ev) {
 
 /* ---------------- undo ---------------- */
 
+/** A copy for the history. It carries the traced image it was drawn over, so
+    that undoing a forge brings the picture back along with the walls. */
+function historyCopy() {
+  const m = state.map.clone();
+  m._bg = Object.assign({}, state.bg);
+  return m;
+}
+
+/** Put a map from the history back on the bench. */
+function adoptHistory(m) {
+  const resized = m.w !== state.map.w || m.h !== state.map.h;
+  state.map = m;
+  if (m._bg && m._bg.img !== state.bg.img) {
+    state.bg = m._bg;
+    for (const [id, key] of [['bgPpg', 'ppg'], ['bgOffX', 'offX'], ['bgOffY', 'offY']]) $(id).value = state.bg[key];
+    syncSliderLabels();
+  }
+  autosave.edits++;
+  state.selected = null; state.selRoomId = null; state.selLabel = null;
+  $('mapName').value = m.name;
+  $('mapW').value = m.w; $('mapH').value = m.h;
+  syncTransformUI(); syncRoomSelUI(); syncLabelUI();
+  refresh(true); updateUndoButtons();
+  if (resized) fitView();
+}
+
 function snapshot() {
-  state.undo.push(state.map.clone());
+  autosave.edits++;
+  state.undo.push(historyCopy());
   if (state.undo.length > 40) state.undo.shift();
   state.redo.length = 0;
   updateUndoButtons();
 }
 function undo() {
   if (!state.undo.length) return;
-  state.redo.push(state.map.clone());
-  state.map = state.undo.pop();
-  state.selected = null; state.selRoomId = null; state.selLabel = null;
-  syncTransformUI(); syncRoomSelUI(); syncLabelUI();
-  refresh(true); updateUndoButtons();
+  state.redo.push(historyCopy());
+  adoptHistory(state.undo.pop());
 }
 function redo() {
   if (!state.redo.length) return;
-  state.undo.push(state.map.clone());
-  state.map = state.redo.pop();
-  state.selected = null; state.selRoomId = null; state.selLabel = null;
-  syncTransformUI(); syncRoomSelUI(); syncLabelUI();
-  refresh(true); updateUndoButtons();
+  state.undo.push(historyCopy());
+  adoptHistory(state.redo.pop());
 }
 function updateUndoButtons() {
   $('undoBtn').disabled = !state.undo.length;
   $('redoBtn').disabled = !state.redo.length;
+  $('pathAdjust').disabled = pathTool.pts.length > 0 || !canAdjustPath();
 }
 
 /* ---------------- editing ---------------- */
@@ -828,6 +862,9 @@ function deselectRoom() {
 function syncRoomSelUI() {
   const pl = selectedRoom();
   $('roomSelBox').classList.toggle('on', !!pl);
+  const drawn = canFurnish(pl);
+  $('selFurnishBox').style.display = drawn ? '' : 'none';
+  if (drawn) $('selTheme').value = ROOMS[pl.key].theme || '';
   if (pl) {
     const r = ROOMS[pl.key];
     $('roomSelName').textContent =
@@ -997,6 +1034,8 @@ function buildRoom(x0, y0, x1, y1) {
     if (withWalls) map.wallRect(ax, ay, bx, by, EDGE.WALL);
     return;
   }
+  if ($('roomTheme').value)
+    furnishPlacement(map, pl, $('roomTheme').value, (Math.random() * 4294967296) >>> 0, num('roomFill'));
   syncLightsFromProps(map);
   selectRoom(pl.id);
 }
@@ -1120,6 +1159,7 @@ function syncLightUI() {
   const on = !!(def && def.light);
   $('propLightBox').style.display = on ? '' : 'none';
   if (!on) return;
+  $('propLightKind').value = propLightKind(p);
   const range = p.lightRange === undefined ? def.light.range : p.lightRange;
   const inten = p.lightIntensity === undefined ? def.light.intensity : p.lightIntensity;
   $('propLightColor').value = peHexOf(p.lightColor || def.light.color);
@@ -1134,6 +1174,8 @@ function applyLightToSelection() {
   const p = selectedProp();
   if (!p || !PROPS[p.type] || !PROPS[p.type].light) return;
   p.lightColor = $('propLightColor').value;
+  // moving the reach by hand means it is no longer the named light it was
+  if (num('propLightRange') !== p.lightRange) delete p.lightBright;
   p.lightRange = num('propLightRange');
   p.lightIntensity = num('propLightInt');
   $('propLightRangeLbl').textContent = p.lightRange;
@@ -1277,12 +1319,6 @@ function placeProp(cell) {
     height: state.propHeight
   }, sunk ? { sunk: true } : null, vi ? { vi } : null, mirror ? { mirror: true } : null));
   syncLightsFromProps(map);
-}
-
-function placeLight(cell) {
-  state.map.lights.push({
-    x: cell.fx, y: cell.fy, range: 4, intensity: 0.9, color: '#ff9d4c', fromProp: false
-  });
 }
 
 /* ---------------- atmosphere ---------------- */
@@ -1596,6 +1632,8 @@ view.addEventListener('pointerdown', (ev) => {
     return;
   }
 
+  if (state.tool === 'path') { pathDown(ev, cell); return; }
+
   if (state.tool === 'pick') {
     const t = state.map.get(cell.x, cell.y);
     setMaterial(t);
@@ -1746,7 +1784,7 @@ view.addEventListener('pointerdown', (ev) => {
     case 'door':
       snapshot(); placeDoor(cell); refresh(true); break;
     case 'light':
-      snapshot(); placeLight(cell); refresh(false); break;
+      lightDown(cell); break;
   }
 });
 
@@ -1781,6 +1819,8 @@ view.addEventListener('pointermove', (ev) => {
     return;
   }
 
+  if (d && d.mode === 'path-point') { pathMove(ev, cell); return; }
+  if (d && d.mode === 'light-move') { lightDrag(cell); return; }
   if (d && d.mode === 'handle') { applyHandleDrag(screenPos(ev), ev); return; }
 
   if (d && d.mode === 'label-move') {
@@ -1862,6 +1902,8 @@ view.addEventListener('pointerup', (ev) => {
   $('stage').classList.remove('panning');
   if (!d) return;
   if (d.mode === 'capture') { finishCapture(d); return; }
+  if (d.mode === 'path-point') { pathUp(); return; }
+  if (d.mode === 'light-move') { lightUp(d); return; }
   if (d.mode === 'paint' && d.prune) {
     // partitions swallowed by solid stone are no longer walls of anything
     pruneOrphanEdges(state.map);
@@ -1896,7 +1938,7 @@ view.addEventListener('wheel', (ev) => {
 const TOOL_KEYS = {
   b: 'brush', r: 'rect', p: 'prop', d: 'door', l: 'light', w: 'wall', e: 'erase',
   h: 'pan', i: 'pick', s: 'select', v: 'select', o: 'room', k: 'edge', m: 'stamp',
-  t: 'text'
+  t: 'text', n: 'path'
 };
 
 /** Keys that act on the selected placed room. Returns true if handled. */
@@ -1908,6 +1950,7 @@ function handleRoomKey(k) {
   if (k === 'q') { mutateRoom({ rot: (pl.rot + 3) % 4 }); return true; }
   if (k === 'x') { mutateRoom({ flip: !pl.flip }); return true; }
   if (k === 'd') { duplicateRoom(); return true; }
+  if (k === 'y' && canFurnish(pl)) { furnishSelected(); return true; }
   if (k === 'delete' || k === 'backspace') { deleteRoom(); return true; }
   return false;
 }
@@ -1981,6 +2024,7 @@ window.addEventListener('keydown', (ev) => {
   }
   if (ev.metaKey || ev.ctrlKey) return;
 
+  if (handlePathKey(k)) { ev.preventDefault(); return; }
   if (handleRoomKey(k)) { ev.preventDefault(); return; }
   if (handleLabelKey(k)) { ev.preventDefault(); return; }
   if (handleSelectionKey(k, ev)) { ev.preventDefault(); return; }
@@ -2001,6 +2045,11 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (k === '0') { state.view.zoom = state.map.ppg / state.workPpg; updateZoomLabel(); paint(); return; }
+  if (state.tool === 'path' && (k === '[' || k === ']')) {
+    $('pathWidth').value = num('pathWidth') + (k === '[' ? -0.5 : 0.5);
+    syncSliderLabels(); pathChanged();
+    return;
+  }
   if (k === '[') { setBrush(state.brush - 1); return; }
   if (k === ']') { setBrush(state.brush + 1); return; }
   if (TOOL_KEYS[k]) { setTool(TOOL_KEYS[k]); return; }
@@ -3205,6 +3254,7 @@ function setMaterial(id) {
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
   if (state.tool === 'pick') setTool('brush');
+  if (state.tool === 'path') pathChanged();
 }
 
 /** Match on label and category, so "light" finds the category and "chandelier"
@@ -3332,7 +3382,8 @@ function buildRoomPanel() {
 
 const TOOL_PANEL = {
   brush: 'terrain', rect: 'terrain', room: 'terrain', wall: 'terrain',
-  prop: 'props', stamp: 'prefabs', edge: 'tools', pick: 'terrain', text: 'labels'
+  prop: 'props', stamp: 'prefabs', edge: 'tools', pick: 'terrain', text: 'labels',
+  path: 'tools', light: 'tools'
 };
 
 function setTool(tool) {
@@ -3351,6 +3402,11 @@ function setTool(tool) {
     // wrote is the whole point of it
     if (tool !== 'text' && state.selLabel != null) { state.selLabel = null; syncLabelUI(); }
   }
+  $('pathBox').style.display = tool === 'path' ? '' : 'none';
+  $('lightBox').style.display = tool === 'light' ? '' : 'none';
+  $('brushBox').style.display = tool === 'path' || tool === 'light' ? 'none' : '';
+  $('roomThemeBox').style.display = tool === 'room' ? '' : 'none';
+  if (tool === 'path') syncPathUI();
   // the Text tool writes to a different layer than the Prop tool, so the row
   // marked as the one receiving new work has to follow the tool
   if (changed) buildLayerPanel();
@@ -3521,14 +3577,26 @@ function generate() {
   busy(true);
   setTimeout(() => {
     try {
-      state.bg.img = null;
       const cfg = cfgFromUI();
-      state.map = generateMap(cfg);
+      const next = generateMap(cfg);
+      // forging replaces the map but does not end its history: undo goes back
+      const had = !!state.map;
+      if (had) {
+        const kept = guardMap('Before forging');
+        snapshot();
+        autosave.edits = 0;
+        if (kept) toast('New map forged. ⌘Z brings the last one back.', 3600);
+      }
+      state.bg.img = null;
+      state.map = next;
+      clearPath();
       state.selected = null; state.selRoomId = null;
       syncTransformUI(); syncRoomSelUI();
-      state.map.name = cfg.name && cfg.name !== 'Untitled Map' ? cfg.name : GENERATORS[cfg.type].label;
+      // a name nobody typed follows the map type; one they did is theirs to keep
+      const unnamed = !cfg.name || cfg.name === 'Untitled Map' ||
+        Object.values(GENERATORS).some(g => g.label === cfg.name);
+      state.map.name = unnamed ? GENERATORS[cfg.type].label : cfg.name;
       $('mapName').value = state.map.name;
-      state.undo.length = 0; state.redo.length = 0;
       updateUndoButtons();
       refresh(true);
       fitView();
@@ -3649,8 +3717,8 @@ async function exportFoundry() {
   busy(false);
 }
 
-function exportProject() {
-  const data = {
+function projectData() {
+  return {
     kind: 'battlemap-forge-project', version: 1,
     map: state.map.serialize(),
     ui: cfgFromUI(),
@@ -3669,7 +3737,10 @@ function exportProject() {
       atmos: atmosFromUI()
     }
   };
-  downloadText(JSON.stringify(data), safeName(state.map.name) + '.forge.json');
+}
+
+function exportProject() {
+  downloadText(JSON.stringify(projectData()), safeName(state.map.name) + '.forge.json');
   toast('Project saved. Note: a traced background image is not stored in the project file.', 4500);
 }
 
@@ -3677,54 +3748,63 @@ function loadProject(text) {
   try {
     const data = JSON.parse(text);
     if (data.kind !== 'battlemap-forge-project') throw new Error('not a Battlemap Forge project');
-    if (data.customProps) adoptCustomProps(data.customProps);
-    if (data.customRooms) { adoptCustomRooms(data.customRooms); buildRoomPanel(); }
-    if (data.adhocRooms) adoptAdhocRooms(data.adhocRooms);
-    state.map = GameMap.deserialize(data.map);
-    state.bg.img = null;
-    state.selected = null; state.selRoomId = null; syncRoomSelUI();
-    if (data.ui) {
-      $('mapType').value = data.ui.type || 'dungeon';
-      $('seed').value = data.ui.seed || 'forge';
-      $('mapW').value = data.map.w; $('mapH').value = data.map.h;
-      $('ppg').value = String(data.map.ppg);
-      for (const [id, key] of [['density', 'density'], ['complexity', 'complexity'], ['water', 'water'], ['lava', 'lava'], ['propsAmt', 'props']])
-        if (data.ui[key] !== undefined) $(id).value = data.ui[key];
-    }
-    if (data.appearance) {
-      const a = data.appearance;
-      $('optGrid').checked = a.grid; $('gridColor').value = a.gridColor;
-      $('gridAlpha').value = a.gridAlpha; $('optLighting').checked = a.lighting;
-      $('ambient').value = a.ambient; $('ambientColor').value = a.ambientColor;
-      $('optVignette').checked = a.vignette; $('optShadows').checked = a.shadows;
-      if (a.roomLighting !== undefined) $('optRoomLight').checked = a.roomLighting;
-      // grid shape and weather arrived later than the first project format, so
-      // a file without them keeps the defaults rather than blanking the panel
-      if (a.gridType) $('gridType').value = a.gridType;
-      if (a.gridWeight !== undefined) $('gridWeight').value = a.gridWeight;
-      if (a.gridOffX !== undefined) $('gridOffX').value = a.gridOffX;
-      if (a.gridOffY !== undefined) $('gridOffY').value = a.gridOffY;
-      if (a.gridRelief !== undefined) $('gridRelief').checked = a.gridRelief;
-      if (a.atmos) {
-        $('atmosPreset').value = ATMOS[a.atmos.preset] ? a.atmos.preset : 'none';
-        for (const [id, key] of [['atmosAmount', 'amount'], ['atmosSat', 'sat'],
-          ['atmosContrast', 'contrast'], ['atmosWarm', 'warm'], ['atmosFade', 'fade']])
-          if (a.atmos[key] !== undefined) $(id).value = a.atmos[key];
-      }
-      syncGridUI();
-      syncAtmosUI();
-    }
-    state.selLabel = null;
-    syncLabelUI();
-    $('mapName').value = state.map.name;
-    applyKnobSchema();
-    syncSliderLabels();
-    state.undo.length = 0; state.redo.length = 0; updateUndoButtons();
-    refresh(true); fitView();
+    guardMap('Before opening a file');
+    openProjectData(data);
     toast('Project loaded.');
   } catch (err) {
     toast('Could not open that file: ' + err.message, 4500);
   }
+}
+
+/** Put a saved project on the bench. Throws if it cannot be read. */
+function openProjectData(data) {
+  if (data.kind !== 'battlemap-forge-project') throw new Error('not a Battlemap Forge project');
+  if (data.customProps) adoptCustomProps(data.customProps);
+  if (data.customRooms) { adoptCustomRooms(data.customRooms); buildRoomPanel(); }
+  if (data.adhocRooms) adoptAdhocRooms(data.adhocRooms);
+  state.map = GameMap.deserialize(data.map);
+  state.bg.img = null;
+  state.selected = null; state.selRoomId = null; syncRoomSelUI();
+  if (data.ui) {
+    $('mapType').value = data.ui.type || 'dungeon';
+    $('seed').value = data.ui.seed || 'forge';
+    $('mapW').value = data.map.w; $('mapH').value = data.map.h;
+    $('ppg').value = String(data.map.ppg);
+    for (const [id, key] of [['density', 'density'], ['complexity', 'complexity'], ['water', 'water'], ['lava', 'lava'], ['propsAmt', 'props']])
+      if (data.ui[key] !== undefined) $(id).value = data.ui[key];
+  }
+  if (data.appearance) {
+    const a = data.appearance;
+    $('optGrid').checked = a.grid; $('gridColor').value = a.gridColor;
+    $('gridAlpha').value = a.gridAlpha; $('optLighting').checked = a.lighting;
+    $('ambient').value = a.ambient; $('ambientColor').value = a.ambientColor;
+    $('optVignette').checked = a.vignette; $('optShadows').checked = a.shadows;
+    if (a.roomLighting !== undefined) $('optRoomLight').checked = a.roomLighting;
+    // grid shape and weather arrived later than the first project format, so
+    // a file without them keeps the defaults rather than blanking the panel
+    if (a.gridType) $('gridType').value = a.gridType;
+    if (a.gridWeight !== undefined) $('gridWeight').value = a.gridWeight;
+    if (a.gridOffX !== undefined) $('gridOffX').value = a.gridOffX;
+    if (a.gridOffY !== undefined) $('gridOffY').value = a.gridOffY;
+    if (a.gridRelief !== undefined) $('gridRelief').checked = a.gridRelief;
+    if (a.atmos) {
+      $('atmosPreset').value = ATMOS[a.atmos.preset] ? a.atmos.preset : 'none';
+      for (const [id, key] of [['atmosAmount', 'amount'], ['atmosSat', 'sat'],
+        ['atmosContrast', 'contrast'], ['atmosWarm', 'warm'], ['atmosFade', 'fade']])
+        if (a.atmos[key] !== undefined) $(id).value = a.atmos[key];
+    }
+    syncGridUI();
+    syncAtmosUI();
+  }
+  state.selLabel = null;
+  syncLabelUI();
+  $('mapName').value = state.map.name;
+  applyKnobSchema();
+  syncSliderLabels();
+  state.undo.length = 0; state.redo.length = 0; updateUndoButtons();
+  clearPath();
+  autosave.edits = data.edits || 0;
+  refresh(true); fitView();
 }
 
 /* ---------------- slider labels ---------------- */
@@ -3747,6 +3827,8 @@ function syncSliderLabels() {
 /* ---------------- wiring ---------------- */
 
 function wire() {
+  setupFurnish();
+  setupLightTool();
   buildTypeSelect();
   buildSwatches();
   buildPropPanel();
@@ -3881,7 +3963,7 @@ function wire() {
   $('propLightReset').addEventListener('click', () => {
     const p = selectedProp(); if (!p) return;
     snapshot();
-    delete p.lightColor; delete p.lightRange; delete p.lightIntensity;
+    delete p.lightColor; delete p.lightRange; delete p.lightBright; delete p.lightIntensity;
     syncLightsFromProps(state.map); syncLightUI(); refresh(false);
   });
 
@@ -4110,6 +4192,9 @@ function wire() {
 
   setupLayerPanel();
   setupObjectsPanel();
+  setupPathTool();
+  setupMapCheck();
+  setupAutosave();
   applyKnobSchema();
   syncSliderLabels();
   setBrush(1);
@@ -4119,5 +4204,6 @@ function wire() {
 }
 
 wire();
-generate();
+if (!restoreAutosave()) generate();
+autosave.on = true;
 buildLayerPanel();

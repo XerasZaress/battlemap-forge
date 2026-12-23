@@ -190,7 +190,7 @@ function toFoundryScene(map, opts) {
     config: {
       alpha: 0.35 * (L.intensity ?? 1),
       angle: 360,
-      bright: +(L.range * o.gridDistance * 0.45).toFixed(1),
+      bright: +((L.bright === undefined ? L.range * 0.45 : L.bright) * o.gridDistance).toFixed(1),
       dim: +(L.range * o.gridDistance).toFixed(1),
       color: L.color || '#ff9d4c',
       coloration: 1,

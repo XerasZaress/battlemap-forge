@@ -1087,3 +1087,32 @@ button.chev:hover { background: var(--surface-3); border-color: var(--line-stron
 .palname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palrow kbd { flex: none; }
 .palempty { color: var(--muted); font-size: var(--fs-sm); padding: var(--s3) var(--s2); margin: 0; }
+
+/* ---------- map check and restore points ---------- */
+
+.checklist, .pointlist { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s2); }
+.checklist:empty, .pointlist:empty { display: none; }
+
+.checkrow {
+  display: block; width: 100%;
+  height: auto; padding: var(--s2) var(--s3); text-align: left; white-space: normal;
+  font-size: var(--fs-xs); line-height: 1.45; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
+  box-shadow: none;
+}
+.checkrow b { display: block; font-weight: 600; color: var(--muted); }
+.checkrow.warn b { color: var(--accent-hi); }
+button.checkrow:hover { background: var(--surface-3); border-color: var(--line-strong); }
+
+.pointrow { display: flex; gap: var(--s1); align-items: center; }
+.pointopen {
+  flex: 1; min-width: 0; height: auto; padding: var(--s1); display: flex; gap: var(--s2);
+  align-items: center; text-align: left; background: var(--surface-2); box-shadow: none;
+}
+.pointopen img { width: 46px; height: 34px; object-fit: cover; border-radius: var(--r-xs); flex: none; }
+.pointopen span { min-width: 0; }
+.pointopen b, .pointopen i {
+  display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); font-style: normal;
+}
+.pointopen b { font-weight: 500; }
+.pointopen i { color: var(--muted); }

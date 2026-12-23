@@ -25,6 +25,7 @@ function palCommands() {
 
   const TOOLS = [
     ['select', 'Select', 'V'], ['brush', 'Paint terrain', 'B'], ['rect', 'Rectangle of terrain', 'R'],
+    ['path', 'Path — road, river, wall or row of props', 'N'],
     ['room', 'Room — floor + walls', 'O'], ['edge', 'Partition — wall segments', 'K'],
     ['door', 'Door', 'D'], ['stamp', 'Prefab room', 'M'], ['prop', 'Place prop', 'P'],
     ['light', 'Light source', 'L'], ['wall', 'Solid rock', 'W'], ['erase', 'Erase objects', 'E'],
@@ -65,6 +66,17 @@ function palCommands() {
   add('Map', 'Reset zoom to 100%', '0', () => {
     state.view.zoom = state.map.ppg / state.workPpg; updateZoomLabel(); paint();
   });
+  add('Map', 'Check how this map plays', '', () => { ensurePanel('right', 'stats'); runMapCheck(); },
+    'check map playability cover routes reachable');
+  add('Map', 'Keep a restore point', '', () => { ensurePanel('left', 'export'); $('pointAdd').click(); });
+  for (const key in FURNISH_THEMES)
+    add('Room', 'Furnish the selected room: ' + FURNISH_THEMES[key].label, '', () => furnishSelected(key),
+      FURNISH_THEMES[key].label + ' furnish');
+  for (const key in LIGHT_PRESETS)
+    add('Light', 'Place light: ' + LIGHT_PRESETS[key].label, '', () => {
+      setTool('light'); ensurePanel('right', 'tools');
+      $('lightKind').value = key; $('lightKind').dispatchEvent(new Event('change'));
+    }, LIGHT_PRESETS[key].label + ' light');
   add('Map', 'Undo', '⌘Z', () => undo());
   add('Map', 'Redo', '⇧⌘Z', () => redo());
   add('Map', 'Design your own prop', '', () => peOpen(null));

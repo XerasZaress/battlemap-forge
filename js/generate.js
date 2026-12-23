@@ -1023,8 +1023,33 @@ function generateMap(cfg) {
   const g = GENERATORS[cfg.type] || GENERATORS.dungeon;
   g.gen(map, rng, cfg);
   validateDoors(map);
+  clearDoorways(map);
   syncLightsFromProps(map);
   return map;
+}
+
+/** Does this prop stand up off the floor enough to be in the way? */
+function propStands(p) {
+  const def = PROPS[p.type] && propDefFor(PROPS[p.type], p.vi);
+  return !!def && !def.under && (def.h === undefined ? 0.5 : def.h) >= 0.4;
+}
+
+/** The middle of every doorway, whichever of the two kinds of door it is. */
+function doorwayCentres(map) {
+  return edgePortals(map).map(p => [p.cx, p.cy]).concat(map.doors.map(d => [d.x + 0.5, d.y + 0.5]));
+}
+
+function propInDoorway(p, door) {
+  if (!propStands(p)) return false;
+  const def = propDefFor(PROPS[p.type], p.vi);
+  return Math.hypot(p.x - door[0], p.y - door[1]) < 0.3 + Math.min(0.45, def.size * (p.scale || 1) * 0.3);
+}
+
+/** Generators scatter by terrain, and the floor under a door is floor like any
+    other, so a table could land square in the only way through. */
+function clearDoorways(map) {
+  const doors = doorwayCentres(map);
+  map.props = map.props.filter(p => !doors.some(d => propInDoorway(p, d)));
 }
 
 /** Rebuild the light list from any props that emit light. */
@@ -1043,6 +1068,8 @@ function syncLightsFromProps(map) {
         color: pr.lightColor || def.light.color,
         fromProp: true
       });
+      // the bright radius is only known when someone chose a light by name
+      if (pr.lightBright !== undefined) map.lights[map.lights.length - 1].bright = pr.lightBright;
     }
   }
 }
