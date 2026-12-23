@@ -352,30 +352,67 @@ def bar_counter():
 
 @model('fireplace', 2.15)
 def fireplace():
+    # In plan: a chimney breast against the wall (+Y) with its flue open on top, a
+    # mantel along the front of it, and a hearth of flagstones out on the floor.
     rnd = random.Random(2)
     m = [stone(c, scale=6) for c in (STONE_D, STONE, '#696254')]
-    # masonry: a back wall and two cheeks, every block its own stone
-    def course(x0, x1, y0, y1, z, h, n):
-        w = (x1 - x0) / n
-        for i in range(n):
-            box(x0 + w * (i + .5), (y0 + y1) / 2, z, w - .018, y1 - y0 - .012, h + rnd.uniform(-.015, .015), rnd.choice(m), .025)
-    box(0, 0.0, 0, 1.84, .84, .05, stone('#3a352f'))
-    for z in (0, .3, .6):
-        course(-.95, .95, .2, .45, z, .29, 6 + int(z * 3) % 2)
-        for s in (-1, 1):
-            course(min(s * .95, s * .62), max(s * .95, s * .62), -.17, .2, z, .29, 1)
-            course(min(s * .95, s * .62), max(s * .95, s * .62), -.45, -.18, z, .29, 1)
-    box(0, .33, .88, 2.0, .3, .1, stone(STONE_L), .03)
+    top = [stone(c, scale=6) for c in (STONE, STONE_L, '#7a7365')]
+    def block(x0, x1, y0, y1, z, h, mats, bev=.02):
+        box((x0 + x1) / 2, (y0 + y1) / 2, z, x1 - x0 - .014, y1 - y0 - .014, h + rnd.uniform(-.012, .012), rnd.choice(mats), bev)
+    def course(x0, x1, y0, y1, z, h, n, mats):
+        cut = [x0] + [x0 + (x1 - x0) * (i + rnd.uniform(-.16, .16)) / n for i in range(1, n)] + [x1]
+        for a, b in zip(cut, cut[1:]):
+            block(a, b, y0, y1, z, h, mats)
+    # chimney: rings stepping in and up to the flue, mitred at the corners, which is
+    # what tells a stack seen from above apart from a wall seen from the front
+    cx, cy = 0, .31
+    def rim(w, d, t, z, h, mats, split):
+        for sx, sy, half, off in ((1, 0, d, w), (-1, 0, d, w), (0, 1, w, d), (0, -1, w, d)):
+            n = split if sy else 1
+            for i in range(n):
+                a, b = i / n * 2 - 1, (i + 1) / n * 2 - 1
+                g = .006
+                P = lambda k, r: (cx + sx * (off - r) + (k * (half - r) if sy else 0), cy + sy * (off - r) + (k * (half - r) if sx else 0))
+                q = [P(a, 0), P(b, 0), P(b, t), P(a, t)]
+                mx, my = sum(p[0] for p in q) / 4, sum(p[1] for p in q) / 4
+                q = [(x + math.copysign(g, mx - x), y + math.copysign(g, my - y)) for x, y in q]
+                if sum(q[k][0] * q[(k + 1) % 4][1] - q[(k + 1) % 4][0] * q[k][1] for k in range(4)) < 0:
+                    q.reverse()
+                prism(q, z, h + rnd.uniform(-.008, .008), rnd.choice(mats), .014)
+    box(cx, cy, 0, 1.3, .4, 1.0, m[0], .01)
+    rim(.68, .225, .1, 0, 1.12, m, 4)
+    rim(.57, .165, .085, 1.0, .42, top, 3)
+    box(cx, cy, 1.0, .96, .16, .05, plain('#0a0807', 1), 0)
+    for i in range(9):
+        rock(rnd.uniform(-.36, .36), cy + rnd.uniform(-.04, .04), 1.05, .014, glow('#a8330a', .5), i)
+    # shoulders stepping out either side of the breast
     for s in (-1, 1):
-        box(s * .78, -.15, .88, .4, .655, .1, stone(STONE_L), .03)
-    box(0, -.02, .02, 1.2, .42, .05, stone('#1d1a18'))
-    for a, b in (((-.36, .06, .13), (.34, .1, .13)), ((-.34, -.1, .13), (.38, -.06, .13)), ((-.22, -.14, .25), (.2, .16, .27))):
-        rod(a, b, .06, wood('#33231a', 'x'))
-    for i in range(24):
-        rock(rnd.uniform(-.42, .42), rnd.uniform(-.17, .15), .07, .035, glow(rnd.choice(('#ff5a12', '#b32c06', '#ff8a2b'))), i)
-    flame(-.12, 0, .2, .17, .3, 3)
-    flame(.16, .02, .2, .14, .24, 5)
-    candle(-.78, .3, .98, .12), candle(.82, .33, .98, .08)
+        course(min(s * .69, s * .9), max(s * .69, s * .9), .2, .52, 0, .8, 1, m)
+    # the hearth: flagstones with the outer corners cut off, inside a raised kerb
+    edge = lambda y: .9 if y > -.22 else .9 - (-.22 - y) * 1.15
+    box(0, -.2, 0, 1.0, .56, .02, plain('#2a2622', 1), 0)
+    for y0, y1, n in ((-.14, .1, 5), (-.33, -.14, 4), (-.5, -.33, 3)):
+        w0, w1 = edge(y0), edge(y1)
+        for i in range(n):
+            a, b = i / n * 2 - 1, (i + 1) / n * 2 - 1
+            g = .009
+            prism([(a * w0 + g, y0 + g), (b * w0 - g, y0 + g), (b * w1 - g, y1 - g), (a * w1 + g, y1 - g)], 0, .06 + rnd.uniform(-.006, .006), rnd.choice(top), .012)
+    # soot, and the fire drawn out to the mouth of the firebox
+    lump(0, -.03, .055, .42, .14, .02, plain('#1c1816', 1), .3, 3, 4)
+    for s in (-1, 1):
+        rod((s * .3, .04, .13), (s * .3, -.17, .13), .018, metal(IRON)), lump(s * .3, -.18, .15, .032, .032, .04, metal(IRON), 0)
+    for a, b in (((-.4, -.02, .13), (.38, .0, .13)), ((-.36, -.11, .13), (.4, -.09, .14)), ((-.2, -.13, .21), (.24, .0, .22))):
+        rod(a, b, .045, wood('#33231a', 'x'))
+    for i in range(34):
+        rock(rnd.gauss(0, .17), rnd.uniform(-.13, .04), .09, .028, glow(rnd.choice(('#ff5a12', '#b32c06', '#ff8a2b'))), i)
+    flame(-.12, -.04, .2, .1, .22, 3), flame(.1, -.05, .2, .12, .26, 5), flame(.01, -.02, .22, .08, .2, 8)
+    # mantel: one long beam over the front, with the things people leave on it
+    box(0, .08, .86, 1.62, .15, .09, wood(OAK, 'x'), .018)
+    candle(-.68, .08, .95, .12), candle(.7, .09, .95, .08), candle(.61, .06, .95, .05)
+    # a poker left on the stones, and a few logs by the side
+    rod((.5, -.36, .08), (.72, -.02, .08), .011, metal(IRON)), ring(.735, .005, .08, .026, .009, metal(IRON))
+    for i, (x, y, z) in enumerate(((-.78, -.02, .1), (-.69, -.03, .1), (-.735, -.02, .17))):
+        rod((x, y - .1, z), (x + .01, y + .1, z), .042, wood('#5b4127', 'y'))
 
 
 @model('weapon_rack', 1.45)

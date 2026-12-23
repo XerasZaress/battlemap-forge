@@ -85,16 +85,24 @@ def coffin():
 
 @model('gravestone', 1.0)
 def gravestone():
-    lump(0, -.08, 0, .3, .3, .06, cloth('#4a3a26'), .35, 3, 2)
-    out = [(-.24, 0), (.24, 0), (.24, .42)] + [(.24 * math.cos(math.pi * i / 16), .42 + .22 * math.sin(math.pi * i / 16)) for i in range(1, 16)] + [(-.24, .42)]
+    # From above a headstone is only its thickness: the top edge falling away to
+    # either side, and a sliver of its face. The mound in front says what it is.
+    rnd = random.Random(5)
+    lump(0, -.1, 0, .23, .3, .1, cloth('#4a3a26'), .14, 3, 2), lump(0, -.1, .035, .17, .23, .09, cloth('#5c4930'), .2, 5, 6)
+    for i in range(26):
+        a = rnd.uniform(0, TAU)
+        rock(.21 * math.cos(a) * rnd.uniform(.5, 1.1), -.1 + .27 * math.sin(a) * rnd.uniform(.5, 1.1), .05, rnd.uniform(.012, .028), rnd.choice((stone(STONE_D), cloth('#4a3a26'))), i)
+    box(0, .285, 0, .62, .22, .1, stone(STONE_D), .025)
+    n = 20
+    out = [(-.25, 0), (.25, 0)] + [(.25 * math.cos(math.pi * i / n), .4 + .2 * math.sin(math.pi * i / n)) for i in range(n + 1)]
     def slab():
-        prism(out, 0, .12, stone(STONE), .025)
-        prism([(x * .8, .05 + y * .87) for x, y in out], .12, .012, stone(STONE_L), .008)
-        box(0, .42, .13, .045, .26, .02, stone(STONE_D), .006), box(0, .46, .13, .17, .045, .02, stone(STONE_D), .006)
-        for i in range(3):
-            box(0, .22 - i * .06, .13, .24 - i * .05, .018, .01, stone(STONE_D), .003)
-    group(slab, (0, -.24, .08), (.42, 0, .04))
-    leaves([(-.24, -.26, .04, .08), (.25, -.2, .04, .07)], 90, .05, ('#33502a', '#48703a', '#5c8848'), 3, 2.4)
+        prism(out, -.065, .13, stone(STONE_L), .028)
+        box(0, .36, .064, .04, .24, .012, stone(STONE_D), .004), box(0, .42, .064, .15, .04, .012, stone(STONE_D), .004)
+    group(slab, (0, .275, .09), (math.radians(80), 0, .03))
+    leaves([(-.27, .19, .02, .055), (.28, .24, .02, .05), (.21, -.3, .01, .05), (-.19, -.33, .01, .045)], 110, .045, ('#33502a', '#48703a', '#5c8848'), 3, 2.4)
+    for i, c in enumerate(('#d9d2bd', '#b8574f', '#d9d2bd', '#c9a24a')):           # a few flowers left on it
+        x, y = -.05 + i * .035, .03 + (i % 2) * .035
+        rod((x, y, .15), (x + .02, y - .12, .14), .006, plain('#48703a', .8), seg=5), lump(x, y, .155, .022, .022, .014, plain(c, .7), .3, 6, i, 2)
 
 
 @model('statue', 1.05)
@@ -1120,13 +1128,13 @@ def mirror():
             box(-.16 + k * .1, .05 - k * .02, .021, .035, .34 - k * .1, .002, plain('#d3e4ea', .3), 0, rot=(0, 0, -.6))
         for i in range(16):
             lump(*pol(.385, i * TAU / 16), .05, .03, .03, .02, metal('#e2c660'), 0, sub=2)
-    # leaned far enough back to show its face
+    # standing on its frame, leaned back a little, so its face is a sliver
     before = lambda: group(frame, scale=.7)
-    group(before, (0, 0, .75), (.5, 0, 0))
+    group(before, (0, .06, .75), (1.27, 0, 0))
     for o_s in (-1, 1):
         rod((o_s * .32, -.14, 0), (o_s * .31, .1, .9), .024, wood(EBONY, 'z')), rod((o_s * .32, .3, 0), (o_s * .31, .1, .9), .02, wood(EBONY, 'z')), lump(o_s * .31, .1, .93, .035, .035, .035, metal(GOLD), 0)
         rod((o_s * .32, -.2, .02), (o_s * .32, .32, .02), .024, wood(EBONY, 'y'))
-    prism(spiky(.07, 5, .5, math.pi / 2), 0, .02, metal(GOLD), .004, loc=(0, .27, 1.0))
+    lump(0, .15, 1.06, .05, .03, .04, metal(GOLD), 0)
 
 
 @model('spell_tome', .72)
@@ -1188,8 +1196,10 @@ def candelabra():
 @model('wall_sconce', .62)
 def wall_sconce():
     b = metal(BRASS)
-    prism([(-.13, -.22), (.13, -.22), (.1, -.17), (-.1, -.17)], .1, .3, b, .012)
-    tube([(0, -.19, .22), (0, -.1, .16), (0, -.0, .24)], .025, b)
+    box(0, -.215, .05, .2, .03, .34, b, .01), box(0, -.19, .15, .09, .03, .14, metal(GOLD), .01)
+    tube([(0, -.19, .22), (0, -.1, .16), (0, -.0, .24)], .02, b)
+    for s in (-1, 1):                                          # scrolls bracing the arm
+        tube([(s * .07, -.2, .2), (s * .075, -.13, .2), (s * .03, -.09, .2)], .01, b)
     lathe([(0, 0), (.05, .02), (.11, .09), (.13, .1), (.12, .12), (.09, .11), (0, .07)], metal(GOLD), loc=(0, .02, .22))
     flame(0, .03, .3, .085, .18, 6)
 
@@ -1434,7 +1444,9 @@ def harp():
             a, b = Vector((.3 - .5 * q, .17 - .5 * q, .1)), Vector((.27 - .36 * q, .3 + .05 * math.sin(q * 6) + .03 * q, .08))
             rod(a, b, .005, plain('#efe4c0', .4), seg=5)
         lump(-.1, .41, .07, .065, .06, .055, g, 0), lump(-.3, -.38, .05, .09, .06, .05, g, .1)
-    group(go, (0, 0, .12), (.12, 0, 0))
+    # upright on its foot; only the lean shows the shape of it
+    box(-.02, -.13, 0, .5, .2, .06, wood('#5a3418', 'x'), .02)
+    group(go, (0, 0, .45), (1.12, 0, 0))
 
 
 @model('wardrobe', 1.4)
@@ -1452,19 +1464,18 @@ def wardrobe():
 
 @model('grand_clock', .95)
 def grand_clock():
-    box(0, .06, 0, .4, .32, 1.5, wood(OAK, 'z'), .02), box(0, .06, 1.5, .5, .42, .06, wood(EBONY, 'x'), .02)
-    def face():                                                # tipped up to be read from above
-        box(0, 0, -.05, .42, .42, .05, wood(EBONY, 'x'), .015), lathe([(0, .0), (.17, .0), (.17, .02), (.19, .03), (.2, 0), (0, -.01)], metal(GOLD), seg=64), cyl(0, 0, 0, .17, .01, plain('#eae0c4', .6), bevel=0, seg=64)
+    # a tall narrow case: from above, the stepped cornice and pitched hood
+    box(0, .04, 0, .5, .36, .3, wood(OAK, 'x'), .02), box(0, .06, .3, .38, .28, 1.0, wood(OAK, 'z'), .02)
+    box(0, .05, 1.3, .54, .38, .05, wood(EBONY, 'x'), .015), box(0, .06, 1.35, .46, .32, .32, wood(OAK, 'x'), .015), box(0, .05, 1.67, .56, .4, .045, wood(EBONY, 'x'), .016)
+    for s in (-1, 1):                                          # the two slopes of the hood
+        box(s * .125, .06, 1.75, .27, .33, .03, wood(OAK, 'y'), .01, rot=(0, s * .42, 0))
+        lump(s * .225, -.1, 1.75, .034, .034, .06, metal(GOLD), 0), rod((s * .2, -.135, 1.36), (s * .2, -.135, 1.66), .02, metal(GOLD))
+    rod((0, -.12, 1.82), (0, .24, 1.82), .02, wood(EBONY, 'y')), lump(0, -.1, 1.86, .042, .042, .07, metal(GOLD), 0)
+    def face():
+        lathe([(0, .0), (.17, .0), (.17, .02), (.19, .03), (.2, 0), (0, -.01)], metal(GOLD), seg=64), cyl(0, 0, .002, .168, .01, plain('#eae0c4', .6), bevel=0, seg=64)
         for i in range(12):
-            box(*pol(.14, i * TAU / 12), .01, .035 if i % 3 == 0 else .022, .01, .004, plain('#1f1a18'), 0, rot=(0, 0, i * TAU / 12))
-        line([(0, 0), (-.05, .075)], .014, .016, plain('#1f1a18')), line([(0, 0), (.09, .07)], .016, .01, plain('#1f1a18')), cyl(0, 0, .01, .015, .014, metal(GOLD), seg=16)
-        for x in (-1, 1):
-            for y in (-1, 1):
-                prism(spiky(.03, 4, .4), 0, .01, metal(GOLD), .002, loc=(x * .175, y * .175, 0))
-    group(face, (0, 0, 1.62), (.42, 0, 0))
-    for s in (-1, 1):
-        lump(s * .2, .22, 1.68, .035, .035, .06, metal(GOLD), 0)
-    group(lambda: (cyl(0, 0, 0, .055, .012, metal(GOLD), seg=32), box(0, .12, 0, .014, .2, .01, metal(BRASS), .002)), (0, -.25, .6), (.5, 0, 0)), box(0, -.12, 0, .44, .1, .5, wood(OAK, 'x'), .02)
+            box(*pol(.14, i * TAU / 12), .012, .03, .014, .004, plain('#1f1a18'), 0, rot=(0, 0, i * TAU / 12))
+    group(face, (0, -.15, 1.5), (1.35, 0, 0))
 
 
 @model('display_case', 1.45)
