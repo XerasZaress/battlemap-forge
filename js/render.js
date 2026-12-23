@@ -876,9 +876,9 @@ function drawSunkProps(ctx, map, u, opts, list) {
 /** How much of the liquid stands between the viewer and a sunk prop. */
 const SUNK_VEIL = { [T.WATER]: 0.3, [T.DEEP]: 0.55, [T.LAVA]: 0.62 };
 
-/** The prop's own artwork, drawn as vectors — still, deliberately, rather than
- *  blitted from the cached raster, so it stays exactly as sharp at 140 px per
- *  square as it ever was. The raster only ever supplies shading underneath. */
+/** The prop's own artwork, drawn at the map's full resolution rather than
+ *  blitted from the cached raster, so it stays sharp at 140 px per square. The
+ *  raster only ever supplies shading underneath. */
 function drawPropArt(ctx, u, p, def, seed) {
   // Every prop on the map shares this one context, so a draw function that
   // leaves a save() unbalanced would shift everything drawn after it. Pinning
@@ -977,7 +977,9 @@ function drawPropGrounding(ctx, map, u, p, def, seed) {
   if (sprite.ao) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = casts ? AO_ALPHA : AO_ALPHA * 1.45;
+    // a model has no drawn outline to part it from the floor, so its contact
+    // shading does that job as well
+    ctx.globalAlpha = Math.min(1, AO_ALPHA * (casts ? 1 : 1.45) * (def.model ? 1.7 : 1));
     blitPropRaster(ctx, sprite.ao, sprite, p, u, 0, 0);
     ctx.restore();
   }

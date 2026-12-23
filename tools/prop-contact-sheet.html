@@ -38,7 +38,9 @@
 <script src="../js/shading.js"></script>
 <script src="../js/props.js"></script>
 <script src="../js/props-fantasy.js"></script>
+<script src="../js/models.js"></script>
 <script src="../js/render.js"></script>
+<script src="../js/props3d.js"></script>
 <script>
   const U = 84;              // pixels per grid square
   const TILE = 2;            // squares shown per prop
@@ -87,6 +89,8 @@
     return cv;
   }
 
+  // the 3D models unpack in the background; draw once they are all in
+  modelsReady.then(() => {
   const sheet = document.getElementById('sheet');
   const cats = [];
   for (const def of PROP_LIST) if (!cats.includes(def.cat)) cats.push(def.cat);
@@ -107,4 +111,5 @@
       sheet.appendChild(fig);
     }
   }
+  });
 </script>

@@ -1,0 +1,46 @@
+# Continuous integration: GitHub runs this on a clean machine, so passing here
+# means the code works somewhere other than your own computer.
+name: Checks
+
+# WHEN it runs.
+on:
+  # Every pull request, and again each time you push to its branch. GitHub tests
+  # your branch combined with main, which is what you would get after merging.
+  pull_request:
+  # Every change that lands on main, so you know main itself is healthy.
+  push:
+    branches: [main]
+
+# WHAT it may do. The job only needs to read the code, so that is all it gets.
+permissions:
+  contents: read
+
+# If you push again while a pull request is still being checked, stop the old run.
+# Runs on main are always left to finish.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # This name is what shows on the pull request, and what a branch rule on main
+  # would ask for. Renaming it later means updating that rule too.
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    # A normal run takes well under a minute. This stops an endless loop early.
+    timeout-minutes: 5
+    steps:
+      # The machine starts empty, so first fetch the code.
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      # Pin the Node version, so an update to GitHub's machines can't surprise you.
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The same command you run yourself. There is no `npm install` step because
+      # the project has no dependencies: the test runner is part of Node.
+      - name: Run the tests
+        run: node --test tests/*.test.js

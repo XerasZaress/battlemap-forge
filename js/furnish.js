@@ -22,31 +22,43 @@
         'loose'  anywhere there is space
    n:   a number, or a function of (area, perimeter)
    ring: seats set round the item, [key, distance, per side]
-   top: something small standing on it                                       */
+   top: something small standing on it, in the middle unless topAt says where
+   any: roll any form of the prop, not just the first
+
+   w and d are measured from the 3D models, and are twice the longer reach from
+   the prop's centre: a rack whose back sticks out further than its front needs
+   the room behind it. */
 const per = (a) => (area) => area / a;
+
+/* Barrels and crates come in four shapes, repeated once per wood, and the
+   lying, stacked and broken ones take up more floor than the upright one. */
+const FORM_SIZE = {
+  barrel: [[0.8, 0.8], [0.8, 0.8], [0.9, 0.8], [1.12, 1.16]],
+  crate: [[0.8, 0.8], [0.8, 0.8], [1.18, 0.8], [1.2, 1]]
+};
 
 const FURNISH_THEMES = {
   tavern: {
     label: 'Tavern', floor: T.WOOD, items: [
       { k: 'bar_counter', w: 3, d: 0.9, at: 'head', n: 1, min: 20 },
-      { k: 'fireplace', w: 1.9, d: 0.9, at: 'wall', n: 1, min: 16 },
+      { k: 'fireplace', w: 1.9, d: 1.06, at: 'wall', n: 1, min: 16 },
       { k: 'table_round', w: 1.3, d: 1.3, at: 'mid', n: per(11), ring: ['stool', 0.95, 4], top: 'candles' },
-      { k: 'keg', w: 0.8, d: 0.8, at: 'wall', n: per(20) },
+      { k: 'keg', w: 1, d: 0.75, at: 'wall', n: per(20) },
       { k: 'barrel', w: 0.8, d: 0.8, at: 'corner', n: 2 }]
   },
   bedroom: {
     label: 'Bedroom', floor: T.WOOD, items: [
       { k: 'rug', w: 2.3, d: 1.6, at: 'rug', n: 1, min: 12 },
-      { k: 'bed', w: 1.05, d: 1.9, at: 'wall', n: (a) => a < 24 ? 1 : a / 18 },
+      { k: 'bed', w: 1.15, d: 1.9, at: 'wall', n: (a) => a < 24 ? 1 : a / 18 },
       { k: 'wardrobe', w: 1.3, d: 0.7, at: 'wall', n: 1, min: 12 },
-      { k: 'desk', w: 1.4, d: 0.75, at: 'wall', n: 1, min: 12, ring: ['chair', 0.7, 1], top: 'candles' },
-      { k: 'chest', w: 0.8, d: 0.6, at: 'wall', n: per(16) }]
+      { k: 'desk', w: 1.4, d: 0.75, at: 'wall', n: 1, min: 12, ring: ['chair', 0.7, 1], top: 'candles', topAt: [-0.48, 0.05] },
+      { k: 'chest', w: 0.95, d: 0.65, at: 'wall', n: per(16) }]
   },
   kitchen: {
     label: 'Kitchen', floor: T.STONE, items: [
-      { k: 'fireplace', w: 1.9, d: 0.9, at: 'head', n: 1 },
+      { k: 'fireplace', w: 1.9, d: 1.06, at: 'head', n: 1 },
       { k: 'table_long', w: 2, d: 0.9, at: 'mid', n: per(20) },
-      { k: 'cauldron', w: 0.8, d: 0.8, at: 'wall', n: 1 },
+      { k: 'cauldron', w: 0.9, d: 0.8, at: 'wall', n: 1 },
       { k: 'barrel', w: 0.8, d: 0.8, at: 'wall', n: per(10) },
       { k: 'pot', w: 0.5, d: 0.5, at: 'wall', n: per(8) },
       { k: 'sack', w: 0.6, d: 0.6, at: 'corner', n: per(10) }]
@@ -54,14 +66,14 @@ const FURNISH_THEMES = {
   study: {
     label: 'Study & library', floor: T.WOOD, items: [
       { k: 'rug', w: 2.3, d: 1.6, at: 'rug', n: 1, min: 12 },
-      { k: 'desk', w: 1.4, d: 0.75, at: 'mid', n: per(22), ring: ['chair', 0.7, 1], top: 'candles' },
+      { k: 'desk', w: 1.4, d: 0.75, at: 'mid', n: per(22), ring: ['chair', 0.7, 1], top: 'candles', topAt: [-0.48, 0.05] },
       { k: 'bookshelf', w: 1.5, d: 0.6, at: 'wall', n: (a, p) => p / 2.6 },
       { k: 'lectern', w: 0.8, d: 0.7, at: 'loose', n: 1, min: 25 }]
   },
   storeroom: {
     label: 'Storeroom', floor: T.STONE, items: [
       { k: 'lantern', w: 0.5, d: 0.5, at: 'wall', n: 1 },
-      { k: 'crates_stack', w: 1.2, d: 1.2, at: 'corner', n: per(9) },
+      { k: 'crates_stack', w: 1.45, d: 1.45, at: 'corner', n: per(9) },
       { k: 'crate', w: 0.85, d: 0.85, at: 'wall', n: per(5), any: true },
       { k: 'barrel', w: 0.85, d: 0.85, at: 'wall', n: per(5), any: true },
       { k: 'sack', w: 0.6, d: 0.6, at: 'loose', n: per(12) }]
@@ -69,23 +81,23 @@ const FURNISH_THEMES = {
   barracks: {
     label: 'Barracks', floor: T.WOOD, items: [
       { k: 'lantern', w: 0.5, d: 0.5, at: 'wall', n: per(30) },
-      { k: 'bed', w: 1.05, d: 1.9, at: 'wall', n: (a, p) => p / 3.6 },
-      { k: 'weapon_rack', w: 1.3, d: 0.5, at: 'wall', n: per(24) },
+      { k: 'bed', w: 1.15, d: 1.9, at: 'wall', n: (a, p) => p / 3.6 },
+      { k: 'weapon_rack', w: 1.3, d: 0.8, at: 'wall', n: per(24) },
       { k: 'table_round', w: 1.3, d: 1.3, at: 'mid', n: per(30), ring: ['stool', 0.95, 4] },
-      { k: 'chest', w: 0.8, d: 0.6, at: 'wall', n: per(12) }]
+      { k: 'chest', w: 0.95, d: 0.65, at: 'wall', n: per(12) }]
   },
   smithy: {
     label: 'Smithy', floor: T.STONE, items: [
-      { k: 'fireplace', w: 1.9, d: 0.9, at: 'head', n: 1 },
+      { k: 'fireplace', w: 1.9, d: 1.06, at: 'head', n: 1 },
       { k: 'anvil', w: 0.9, d: 0.7, at: 'mid', n: per(22) },
-      { k: 'weapon_rack', w: 1.3, d: 0.5, at: 'wall', n: per(12) },
+      { k: 'weapon_rack', w: 1.3, d: 0.8, at: 'wall', n: per(12) },
       { k: 'barrel', w: 0.8, d: 0.8, at: 'wall', n: per(14) },
       { k: 'crate', w: 0.85, d: 0.85, at: 'corner', n: per(16) }]
   },
   lab: {
     label: 'Alchemy lab', floor: T.STONE, items: [
       { k: 'alchemy_bench', w: 2.1, d: 0.9, at: 'head', n: 1, min: 12 },
-      { k: 'cauldron', w: 0.8, d: 0.8, at: 'mid', n: per(24) },
+      { k: 'cauldron', w: 0.9, d: 0.8, at: 'mid', n: per(24) },
       { k: 'bookshelf', w: 1.5, d: 0.6, at: 'wall', n: per(10) },
       { k: 'crystal', w: 0.7, d: 0.7, at: 'corner', n: per(18) },
       { k: 'candles', w: 0.4, d: 0.4, at: 'wall', n: 1 },
@@ -102,17 +114,17 @@ const FURNISH_THEMES = {
     label: 'Crypt', floor: T.STONE, items: [
       { k: 'brazier', w: 0.8, d: 0.8, at: 'head', n: 1 },
       { k: 'sarcophagus', w: 1.1, d: 2, at: 'mid', n: per(12), row: 2.6 },
-      { k: 'gravestone', w: 0.7, d: 0.4, at: 'wall', n: per(12) },
-      { k: 'spiderweb', w: 1, d: 1, at: 'corner', n: 2, flat: true },
+      { k: 'gravestone', w: 0.75, d: 0.88, at: 'wall', n: per(12) },
+      { k: 'spiderweb', w: 1.2, d: 1.2, at: 'corner', n: 2, flat: true },
       { k: 'bones', w: 0.7, d: 0.7, at: 'loose', n: per(14), flat: true },
       { k: 'skull', w: 0.4, d: 0.4, at: 'loose', n: per(18), flat: true }]
   },
   throne: {
     label: 'Throne room', floor: T.STONE, items: [
-      { k: 'throne', w: 0.9, d: 1, at: 'head', n: 1, flank: ['brazier', 0.8] },
+      { k: 'throne', w: 0.95, d: 1.12, at: 'head', n: 1, flank: ['brazier', 0.8] },
       { k: 'pillar', w: 0.9, d: 0.9, at: 'aisle', n: per(14), min: 25 },
       { k: 'statue_warrior', w: 1.2, d: 1.2, at: 'corner', n: 2, min: 48 },
-      { k: 'weapon_rack', w: 1.3, d: 0.5, at: 'wall', n: per(40) }]
+      { k: 'weapon_rack', w: 1.3, d: 0.8, at: 'wall', n: per(40) }]
   },
   prison: {
     label: 'Prison', floor: T.STONE, items: [
@@ -126,7 +138,7 @@ const FURNISH_THEMES = {
     label: 'Treasury', floor: T.STONE, items: [
       { k: 'treasure_pile', w: 1.5, d: 1.5, at: 'mid', n: per(16) },
       { k: 'display_case', w: 1.4, d: 0.8, at: 'wall', n: per(14) },
-      { k: 'chest', w: 0.8, d: 0.6, at: 'wall', n: per(6) },
+      { k: 'chest', w: 0.95, d: 0.65, at: 'wall', n: per(6) },
       { k: 'brazier', w: 0.8, d: 0.8, at: 'corner', n: 2 }]
   }
 };
@@ -196,11 +208,24 @@ function furnishRoom(w, h, themeKey, seed, doors, fill) {
     if (!flat) {
       if (!fits(b, it.gap === undefined ? 0.08 : it.gap) || !walkable([b])) return false;
       placed.push(b);
-    } else if (!inside(b)) return false;
-    // families arrive as a mix, except where the alias already names the form
-    const vi = it.any && def.variants ? rng.int(0, def.variants.length - 1) : 0;
-    rows.push([it.k, +x.toFixed(2), +y.toFixed(2), q, 1, 1, 0, vi]);
+    } else if (it.at === 'loose' ? !fits(b, 0) : !inside(b)) return false;   // no bones on the tomb
+    rows.push([it.k, +x.toFixed(2), +y.toFixed(2), q, 1, 1, 0, it.vi || 0]);
     return true;
+  };
+
+  /** An item with its form rolled, at the size that form really is. */
+  const rollForm = (it) => {
+    const def = PROPS[it.k];
+    if (!it.any || !def || !def.variants) return it;
+    const vi = rng.int(0, def.variants.length - 1), sizes = FORM_SIZE[it.k];
+    const size = sizes ? sizes[vi % sizes.length] : [it.w, it.d];
+    return Object.assign({}, it, { vi, w: size[0], d: size[1] });
+  };
+
+  const putTop = (it, x, y, q) => {
+    if (!it.top) return;
+    const [ox, oy] = it.topAt || [0, 0], c = Math.cos(q * Q), s = Math.sin(q * Q);
+    rows.push([it.top, +(x + ox * c - oy * s).toFixed(2), +(y + ox * s + oy * c).toFixed(2), 0, 1, 1, 0, 0]);
   };
 
   /* The head of the room is the wall facing the way in, so the thing that
@@ -213,7 +238,8 @@ function furnishRoom(w, h, themeKey, seed, doors, fill) {
       : side === 'w' ? [depth / 2 + 0.08, along] : [w - depth / 2 - 0.08, along];
   const wallLen = (side) => side === 'n' || side === 's' ? w : h;
 
-  for (const it of theme.items) {
+  for (const item of theme.items) {
+    let it = item;
     if (it.min && area < it.min) continue;
     let want = typeof it.n === 'function' ? it.n(area, perim) * amount : it.n;
     want = Math.floor(want) + (rng.chance(want % 1) ? 1 : 0);
@@ -277,13 +303,14 @@ function furnishRoom(w, h, themeKey, seed, doors, fill) {
         if (n <= 0) break;
         if (!put(it, x, y, q)) continue;
         n--;
-        if (it.top) rows.push([it.top, +x.toFixed(2), +y.toFixed(2), 0, 1, 1, 0, 0]);
+        putTop(it, x, y, q);
         seatRound(it, x, y, q);
       }
       continue;
     }
 
     for (let n = 0; n < want; n++) {
+      it = rollForm(item);
       for (let tries = 0; tries < 26; tries++) {
         let x, y, q;
         if (it.at === 'corner') {
@@ -308,7 +335,7 @@ function furnishRoom(w, h, themeKey, seed, doors, fill) {
           q = rng.int(0, 3);
         }
         if (!put(it, x, y, q, it.flat)) continue;
-        if (it.top) rows.push([it.top, +(x + 0.35 * Math.cos(q * Q)).toFixed(2), +(y + 0.35 * Math.sin(q * Q)).toFixed(2), 0, 1, 1, 0, 0]);
+        putTop(it, x, y, q);
         seatRound(it, x, y, q);
         break;
       }

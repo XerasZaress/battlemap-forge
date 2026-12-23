@@ -26,8 +26,8 @@
  * of. Those canvases are cached, which makes this cheaper than what it replaces
  * rather than more expensive.
  *
- * The prop itself is still drawn as vectors on top, so nothing here costs you
- * any sharpness at export resolution. The rasterised copy only ever supplies
+ * The prop itself is drawn on top at full resolution, so nothing here costs you
+ * any sharpness on export. The rasterised copy only ever supplies
  * shadow, side face and contact shading.
  */
 'use strict';
@@ -133,18 +133,10 @@ const SPRITE_MAX_PX = 1600;
  * pixels to build and to blit, which is the difference between this being free
  * and being the most expensive thing in the renderer on a crowded map.
  *
- * The prop's visible top face is unaffected: that is still drawn as vectors at
+ * The prop's visible top face is unaffected: that is drawn on top, at
  * full resolution.
  */
 const SHADE_RES_SCALE = 0.5;
-
-/**
- * Set while a prop is being rasterised for its silhouette. Prop draw functions
- * that paint a soft glow check this and skip it: a torch's glow is light, not
- * substance, and letting it into the silhouette would have every lamp on the
- * map casting a shadow the shape of its own halo.
- */
-let SILHOUETTE_PASS = false;
 
 const _spriteCache = new Map();
 
@@ -236,12 +228,7 @@ function propSprite(def, res, seed) {
   const art = makeCanvas(side, side);
   const c = art.getContext('2d');
   c.translate(side / 2, side / 2);
-  SILHOUETTE_PASS = true;
-  try {
-    def.draw(c, res, seededFn(seed));
-  } finally {
-    SILHOUETTE_PASS = false;
-  }
+  def.draw(c, res, seededFn(seed));
 
   const mask = silhouetteOf(art);
   const sh = propShadow(def);
