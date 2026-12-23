@@ -331,8 +331,10 @@ add or duplicate yourself is your own and stays put.
 
 ## Props
 
-124 props, all drawn in code rather than loaded as images, so they stay crisp at any
-export resolution and recolour cleanly. The picker is grouped into tabs:
+121 props, every one a **3D model** built in Blender and seen from straight above. They are
+rendered at 140 pixels per square, the largest export size, and lit as they land on the
+map: turn a chest and its highlights stay on the side facing the sun. Barrels, crates,
+tables and seating each come in several woods and shapes. The picker is grouped into tabs:
 
 - **furniture** — tables, beds, shelves, and ornate floor coverings: a fringed **ornate
   rug**, a **round rug** with a medallion, a long **runner**, a tiled **floor mosaic**,
@@ -791,8 +793,10 @@ index.html        the app — open this
 css/style.css     interface styling
 js/core.js        seeded RNG, noise, terrain materials, map model, edge walls
 js/shading.js     the light direction, prop heights, and the shadow/side/contact model
-js/props.js       the core prop library (every object is drawn in code, not an image)
+js/props.js       the core prop library: names, sizes, heights, lights
 js/props-fantasy.js  grand statuary, arcane apparatus, chandeliers, rugs, vehicles
+js/models.js      the rendered 3D models (generated, don't edit by hand)
+js/props3d.js     draws a model on the map, lit for the angle it stands at
 js/rooms.js       prefab furnished rooms
 js/generate.js    the map generators
 js/render.js      the renderer, including the grid lattices
@@ -803,6 +807,7 @@ js/exporters.js   wall extraction and the VTT file formats
 js/app.js         interface, tools, undo, export wiring
 
 tools/prop-contact-sheet.html   every prop, same size, same floor, same light
+tools/blender/                  the 3D models themselves, and what renders them
 
 tests/            automatic checks for the map engine and exports
 .github/workflows/checks.yml   runs those checks on every pull request
@@ -811,12 +816,25 @@ tests/            automatic checks for the map engine and exports
 `js/shading.js` is the file to read before changing how props look. It holds the one light
 direction the whole library is lit by, the fallback heights per category, and the cache of
 traced prop silhouettes the shading is built from. Open `tools/prop-contact-sheet.html`
-after touching it — it draws all 124 props side by side on the same floor under the same
+after touching it — it draws every prop side by side on the same floor under the same
 light, so a wrong height or a shadow pointing the wrong way is obvious at a glance.
 
-Nothing is minified and there are no dependencies, so it's all editable. Adding a prop is
-one `defProp` call in `js/props.js`; adding a whole map type is one `defGen` call in
-`js/generate.js`.
+Nothing is minified and there are no dependencies, so it's all editable. Adding a whole map
+type is one `defGen` call in `js/generate.js`.
+
+Adding a prop takes two steps: a `defProp` line in `js/props.js` saying what it is, and a
+model of the same name in `tools/blender/models.py` or `models_more.py`. To rebuild the
+pictures you need [Blender](https://www.blender.org) and `cwebp`; using the app needs
+neither. On a Mac:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
+    -P tools/blender/render_props.py -- --cpu --only chest,barrel
+python3 tools/blender/pack.py
+```
+
+Leave out `--only` to render everything. `--library props.blend` writes all the models into
+one Blender file instead, set out in rows, to open and look around in.
 
 ### Running the checks
 
