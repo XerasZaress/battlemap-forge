@@ -684,6 +684,9 @@ js/exporters.js   wall extraction and the VTT file formats
 js/app.js         interface, tools, undo, export wiring
 
 tools/prop-contact-sheet.html   every prop, same size, same floor, same light
+
+tests/            automatic checks for the map engine and exports
+.github/workflows/checks.yml   runs those checks on every pull request
 ```
 
 `js/shading.js` is the file to read before changing how props look. It holds the one light
@@ -695,3 +698,14 @@ light, so a wrong height or a shadow pointing the wrong way is obvious at a glan
 Nothing is minified and there are no dependencies, so it's all editable. Adding a prop is
 one `defProp` call in `js/props.js`; adding a whole map type is one `defGen` call in
 `js/generate.js`.
+
+### Running the checks
+
+```
+node --test tests/*.test.js
+```
+
+This needs [Node](https://nodejs.org) 22 or newer and nothing else; using the app still needs
+neither. It forges every map type and checks that seeds repeat, saves load back unchanged
+and exports are sound. It does not open the interface, so try changes to `js/app.js` in a
+browser. GitHub runs the same command on every pull request.
